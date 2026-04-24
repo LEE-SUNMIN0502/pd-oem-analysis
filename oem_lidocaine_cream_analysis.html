@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>OEM 개발 후보 분석 - 리도카인크림 500g</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    margin: 0; padding: 24px;
+    background: #f5f7fa; color: #1f2937;
+    font-size: 14px;
+  }
+  h1 { margin: 0 0 4px 0; font-size: 24px; font-weight: 700; }
+  h2 { margin: 28px 0 12px 0; font-size: 17px; font-weight: 700; color: #111827;
+       border-left: 4px solid #2563eb; padding-left: 10px; }
+  .subtitle { color: #6b7280; margin-bottom: 20px; font-size: 13px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 8px; }
+  .kpi {
+    background: white; border-radius: 8px; padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;
+  }
+  .kpi .label { font-size: 11px; color: #6b7280; font-weight: 600; }
+  .kpi .value { font-size: 20px; font-weight: 700; color: #111827; margin-top: 4px; }
+  .kpi .sub { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+
+  .card {
+    background: white; border-radius: 8px; padding: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;
+    margin-bottom: 16px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+  th { background: #f9fafb; font-weight: 600; color: #374151; text-align: center;
+       border-bottom: 2px solid #e5e7eb; font-size: 12px; }
+  td.text, th.text { text-align: left; }
+  tr:hover { background: #f9fafb; }
+  tr.total { font-weight: 700; background: #eef2ff; }
+  tr.total td { border-top: 2px solid #c7d2fe; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; }
+  .pill-0 { background: #dbeafe; color: #1e40af; }
+  .pill-1 { background: #fee2e2; color: #991b1b; }
+  .pill-2 { background: #fef3c7; color: #92400e; }
+  .pill-3 { background: #d1fae5; color: #065f46; }
+  .pill-4 { background: #ede9fe; color: #5b21b6; }
+
+  .chart-wrap { position: relative; height: 320px; margin-top: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  .note { font-size: 12px; color: #6b7280; margin-top: 6px; }
+  .small { font-size: 11px; color: #9ca3af; }
+  .highlight { color: #dc2626; font-weight: 700; }
+  .pos { color: #059669; }
+  .neg { color: #dc2626; }
+  .rank-1 td { background: #fffbeb; }
+  .goods-cd { font-family: "SF Mono", Consolas, monospace; color: #6b7280; }
+
+  .footer { margin-top: 24px; font-size: 11px; color: #9ca3af; text-align: center; }
+
+  @media (max-width: 1100px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>OEM 개발 후보 분석 — 리도카인크림 500g</h1>
+<div class="subtitle">
+  대상 5개 상품(동일 성분·용량, 제조사만 상이) · <b>데이터 기준 기간: 2025-01-01 ~ 2026-03-31</b> (조회 시점의 전월 말일까지)
+  · VAT 미포함 · 테스트 회원 제외 · 출처: PDIF.BASE_SKYZ_ORDER_INFO
+</div>
+
+<!-- ============ KPI 요약 ============ -->
+<div class="kpi-grid">
+  <div class="kpi">
+    <div class="label">2025년 합계 매출</div>
+    <div class="value" id="kpi-rev25"></div>
+    <div class="sub">5개 상품 합산</div>
+  </div>
+  <div class="kpi">
+    <div class="label">2026년 YTD 매출</div>
+    <div class="value" id="kpi-rev26"></div>
+    <div class="sub">2026-01 ~ 03 (3개월)</div>
+  </div>
+  <div class="kpi">
+    <div class="label">2025년 합계 수량</div>
+    <div class="value" id="kpi-qty25"></div>
+    <div class="sub">5개 상품 합산</div>
+  </div>
+  <div class="kpi">
+    <div class="label">2026년 YTD 수량</div>
+    <div class="value" id="kpi-qty26"></div>
+    <div class="sub">2026-01 ~ 03 (3개월)</div>
+  </div>
+  <div class="kpi">
+    <div class="label">가중 평균 매익률(2025)</div>
+    <div class="value" id="kpi-margin"></div>
+    <div class="sub">(매출-매입)/매출</div>
+  </div>
+</div>
+
+<!-- ============ 제품별 가격·매익률 ============ -->
+<h2>1. 제품 기본정보 및 가격·매익률</h2>
+<div class="card">
+  <table id="tbl-price">
+    <thead>
+      <tr>
+        <th>구분</th>
+        <th class="text">GOODS_CD</th>
+        <th class="text">상품명</th>
+        <th class="text">제조사</th>
+        <th>매입가(원)</th>
+        <th>최저 판매가</th>
+        <th>평균 판매가<br><span class="small">(가중평균)</span></th>
+        <th>최고 판매가</th>
+        <th>매익률</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-price-body"></tbody>
+  </table>
+  <div class="note">· 매입가 = ERP_COST_PRICE (고정 단가) · 평균 판매가 = SUM(PAY_AMOUNT)/SUM(GOODS_CNT) 가중 평균 · 매익률 = (매출-매입)/매출×100</div>
+</div>
+
+<!-- ============ 2025 · 2026 실적 요약 ============ -->
+<h2>2. 연도별 판매 실적 및 비중</h2>
+<div class="grid-2">
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:8px;">2025년 실적</div>
+    <table id="tbl-2025">
+      <thead>
+        <tr>
+          <th class="text">상품</th>
+          <th>수량</th>
+          <th>매출액</th>
+          <th>수량 비율</th>
+          <th>매출 비율</th>
+          <th>판매처수</th>
+        </tr>
+      </thead>
+      <tbody id="tbl-2025-body"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:8px;">2026년 YTD 실적 (01-01 ~ 03-31, 전월 마감)</div>
+    <table id="tbl-2026">
+      <thead>
+        <tr>
+          <th class="text">상품</th>
+          <th>수량</th>
+          <th>매출액</th>
+          <th>수량 비율</th>
+          <th>매출 비율</th>
+          <th>판매처수</th>
+        </tr>
+      </thead>
+      <tbody id="tbl-2026-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ============ 월별 추이 ============ -->
+<h2>3. 월별 추이 (2025-01 ~ 2026-03)</h2>
+
+<div class="card">
+  <div style="font-weight:700; margin-bottom:8px;">3-1. 월별 출고 수량</div>
+  <div class="chart-wrap"><canvas id="chart-qty"></canvas></div>
+  <div style="overflow-x:auto; margin-top:12px;">
+    <table id="tbl-qty">
+      <thead><tr id="tbl-qty-head"></tr></thead>
+      <tbody id="tbl-qty-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div style="font-weight:700; margin-bottom:8px;">3-2. 월별 매출액 (원, VAT 미포함)</div>
+  <div class="chart-wrap"><canvas id="chart-rev"></canvas></div>
+  <div style="overflow-x:auto; margin-top:12px;">
+    <table id="tbl-rev">
+      <thead><tr id="tbl-rev-head"></tr></thead>
+      <tbody id="tbl-rev-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div style="font-weight:700; margin-bottom:8px;">3-3. 월별 거래처(병원) 수</div>
+  <div class="chart-wrap"><canvas id="chart-ven"></canvas></div>
+  <div style="overflow-x:auto; margin-top:12px;">
+    <table id="tbl-ven">
+      <thead><tr id="tbl-ven-head"></tr></thead>
+      <tbody id="tbl-ven-body"></tbody>
+    </table>
+  </div>
+  <div class="note">
+    · <b>상품별 행</b>: 월별 = 해당 월에 이 상품을 구매한 고유 병원 수 / 우측 "고유 거래처수" = 2025-01~2026-03 전체 기간 동안 이 상품을 1건 이상 구매한 고유 병원 수<br>
+    · <b>합계 행(5개 상품 통합)</b>: 5개 상품 중 <u>어느 하나라도 구매한 고유 병원 수</u>로 계산(동일 병원이 여러 상품을 사도 1번만 카운트). 전체 기간 고유 병원 수: <b>619개</b>
+  </div>
+</div>
+
+<!-- ============ 인사이트 ============ -->
+<h2>4. OEM 관점 요약 인사이트</h2>
+<div class="card" id="insight"></div>
+
+<div class="footer">생성일시: <span id="gen-ts"></span> · 출처: Oracle PDIF.BASE_SKYZ_ORDER_INFO</div>
+
+<script>
+// ============ 데이터 ============
+const PRODUCTS = [
+  { cd: '00383', nm: '대한뉴팜 리도칸크림 500g 1개',        mfr: '대한뉴팜(주)',       cost: 17001, pMin: 17000, pAvg: 19141, pMax: 25000, margin: 19.26, color: '#2563eb' },
+  { cd: '00963', nm: '비보존 유카인크림(리도카인) 500g 1개',  mfr: '(주)유유제약',       cost: 21000, pMin: 23100, pAvg: 23183, pMax: 28280, margin: 17.65, color: '#dc2626' },
+  { cd: '03355', nm: '한국파바스 웰스카인크림(리도카인) 500g', mfr: '(주)한국파비스제약', cost: 20000, pMin: 25000, pAvg: 22727, pMax: 25000, margin: 20.00, color: '#d97706' },
+  { cd: '04215', nm: '리도케인크림(리도카인) 500g/1개',       mfr: '아이월드제약',       cost: 16500, pMin: 19000, pAvg: 17493, pMax: 21000, margin: 14.25, color: '#059669' },
+  { cd: '06119', nm: '리도플랜크림(리도카인) 500g/1개',       mfr: '태극제약(주)',       cost: 14000, pMin: 15600, pAvg: 16477, pMax: 19000, margin: 22.76, color: '#7c3aed' },
+];
+
+// 2025 연간 실적 (1-12월)
+const Y2025 = {
+  '00383': { qty: 7993, rev: 152640267, cost: 123531815, ven: 348, margin: 19.07 },
+  '00963': { qty:  255, rev:   5797759, cost:   4868194, ven:  16, margin: 16.03 },
+  '03355': { qty:  240, rev:   5454545, cost:   4363642, ven:  27, margin: 20.00 },
+  '04215': { qty: 5396, rev:  93593636, cost:  80940000, ven: 293, margin: 13.52 },
+  '06119': { qty:    0, rev:         0, cost:         0, ven:   0, margin:  0.00 },
+};
+// 2026 YTD 실적 (2026-01 ~ 03, 전월 마감)
+const Y2026 = {
+  '00383': { qty: 2723, rev: 52471369, cost: 42083965, ven: 176, margin: 19.80 },
+  '00963': { qty:  -22, rev:  -396091, cost:  -419999, ven:   6, margin: -6.04 },
+  '03355': { qty:   87, rev:  1977273, cost:  1581818, ven:  10, margin: 20.00 },
+  '04215': { qty: 1939, rev: 34720923, cost: 29085000, ven: 142, margin: 16.23 },
+  '06119': { qty: 1107, rev: 18239992, cost: 14089098, ven: 143, margin: 22.76 },
+};
+
+// 월별 (2025-01 ~ 2026-03)
+const MONTHS = ['202501','202502','202503','202504','202505','202506','202507','202508','202509','202510','202511','202512','202601','202602','202603'];
+
+// [cd][ym] = { qty, rev, ven }
+const MONTHLY_RAW = [
+  ['00383','202501',442,8433423,73],['00383','202502',494,9430924,76],['00383','202503',827,14979543,97],
+  ['00383','202504',577,11100454,70],['00383','202505',626,12136821,71],['00383','202506',675,12890915,80],
+  ['00383','202507',666,12819095,78],['00383','202508',611,11652268,69],['00383','202509',699,13439090,65],
+  ['00383','202510',755,14585911,70],['00383','202511',719,13786365,80],['00383','202512',902,17385458,87],
+  ['00383','202601',919,17728181,79],['00383','202602',860,16583640,86],['00383','202603',944,18159548,94],
+  ['00963','202501',21,539889,3],['00963','202502',14,359926,3],['00963','202503',54,1222141,7],
+  ['00963','202504',43,963631,7],['00963','202505',5,118180,2],['00963','202506',5,118180,3],
+  ['00963','202508',12,283634,2],['00963','202509',4,94544,2],['00963','202510',2,47272,1],
+  ['00963','202511',11,259998,3],['00963','202512',84,1790364,2],['00963','202601',-38,-774273,3],
+  ['00963','202602',10,236364,1],['00963','202603',6,141818,3],
+  ['03355','202501',11,249999,3],['03355','202502',13,295453,5],
+  ['03355','202504',34,772728,7],['03355','202505',16,363635,4],['03355','202506',12,272726,7],
+  ['03355','202507',21,477272,4],['03355','202508',22,500001,5],['03355','202509',27,613639,6],
+  ['03355','202510',30,681818,5],['03355','202511',30,681820,5],['03355','202512',24,545454,4],
+  ['03355','202601',29,659091,7],['03355','202602',37,840909,4],['03355','202603',21,477273,5],
+  ['04215','202501',100,1909093,12],['04215','202502',62,1183640,13],['04215','202503',193,3425456,33],
+  ['04215','202504',410,7083634,66],['04215','202505',350,6045452,50],['04215','202506',264,4560001,38],
+  ['04215','202507',409,7066366,48],['04215','202508',479,8273636,64],['04215','202509',636,10985454,76],
+  ['04215','202510',621,10726359,67],['04215','202511',832,14370910,83],['04215','202512',1040,17963635,103],
+  ['04215','202601',940,16236365,94],['04215','202602',588,10638187,56],['04215','202603',411,7846371,42],
+  ['06119','202601',1,17273,1],['06119','202602',349,5685091,52],['06119','202603',757,12537628,106],
+];
+
+// 월별 맵 초기화
+const MONTHLY = {};
+PRODUCTS.forEach(p => {
+  MONTHLY[p.cd] = {};
+  MONTHS.forEach(ym => { MONTHLY[p.cd][ym] = { qty: 0, rev: 0, ven: 0 }; });
+});
+MONTHLY_RAW.forEach(([cd, ym, qty, rev, ven]) => {
+  MONTHLY[cd][ym] = { qty, rev, ven };
+});
+
+// 전체 기간 고유 거래처수 (2025-01 ~ 2026-03, 상품별 COUNT DISTINCT)
+const TOTAL_UNIQ_VENDORS = { '00383': 393, '00963': 17, '03355': 31, '04215': 326, '06119': 143 };
+
+// 연도별 5개 상품 통합 고유 거래처수 (COUNT DISTINCT VENDER_CODE)
+// — 같은 병원이 여러 상품을 구매해도 1번만 카운트
+const YEAR_UNIQ_VENDORS = { '2025': 520, '2026': 394 };
+
+// 월별 고유 거래처수 (5개 상품 합산 기준, 중복 병원 제거 — COUNT DISTINCT VENDER_CODE)
+const MONTHLY_UNIQ_VENDORS = {
+  '202501': 87,  '202502': 96,  '202503': 131, '202504': 138, '202505': 121,
+  '202506': 118, '202507': 125, '202508': 136, '202509': 144, '202510': 139,
+  '202511': 166, '202512': 191, '202601': 180, '202602': 185, '202603': 233,
+};
+// 전체 기간(2025-01~2026-03) 고유 거래처수 — 5개 상품 중 1건이라도 구매한 병원
+const ALL_UNIQ_VENDORS_TOTAL = 619;
+
+// ============ 유틸 ============
+const fmt = n => n==null ? '-' : new Intl.NumberFormat('ko-KR').format(Math.round(n));
+const fmtWon = n => '₩' + fmt(n);
+const fmtPct = (n, d=1) => n==null ? '-' : n.toFixed(d)+'%';
+const fmtMan = n => fmt(Math.round(n/10000)) + '만';
+const fmtEok = n => (n/100000000).toFixed(2) + '억';
+const ymLabel = ym => ym.slice(2,4)+'.'+ym.slice(4,6);
+
+// ============ KPI ============
+const sum25 = PRODUCTS.reduce((a,p)=>({qty:a.qty+Y2025[p.cd].qty, rev:a.rev+Y2025[p.cd].rev, cost:a.cost+Y2025[p.cd].cost}),{qty:0,rev:0,cost:0});
+const sum26 = PRODUCTS.reduce((a,p)=>({qty:a.qty+Y2026[p.cd].qty, rev:a.rev+Y2026[p.cd].rev, cost:a.cost+Y2026[p.cd].cost}),{qty:0,rev:0,cost:0});
+document.getElementById('kpi-rev25').textContent = fmtEok(sum25.rev);
+document.getElementById('kpi-rev26').textContent = fmtEok(sum26.rev);
+document.getElementById('kpi-qty25').textContent = fmt(sum25.qty) + '개';
+document.getElementById('kpi-qty26').textContent = fmt(sum26.qty) + '개';
+document.getElementById('kpi-margin').textContent = fmtPct((sum25.rev-sum25.cost)/sum25.rev*100, 2);
+
+// ============ 가격 테이블 ============
+const priceBody = document.getElementById('tbl-price-body');
+PRODUCTS.forEach((p,i) => {
+  priceBody.insertAdjacentHTML('beforeend', `
+    <tr>
+      <td><span class="pill pill-${i}">제품${i+1}</span></td>
+      <td class="text goods-cd">${p.cd}</td>
+      <td class="text">${p.nm}</td>
+      <td class="text">${p.mfr}</td>
+      <td>${fmt(p.cost)}</td>
+      <td>${fmt(p.pMin)}</td>
+      <td><b>${fmt(p.pAvg)}</b></td>
+      <td>${fmt(p.pMax)}</td>
+      <td>${fmtPct(p.margin,2)}</td>
+    </tr>`);
+});
+
+// ============ 연도별 테이블 ============
+function renderYearTable(tbodyId, data, total, uniqVendor) {
+  const body = document.getElementById(tbodyId);
+  PRODUCTS.forEach((p,i) => {
+    const d = data[p.cd];
+    const qtyPct = total.qty ? d.qty/total.qty*100 : 0;
+    const revPct = total.rev ? d.rev/total.rev*100 : 0;
+    const qtyCls = d.qty<0 ? 'neg' : '';
+    body.insertAdjacentHTML('beforeend', `
+      <tr>
+        <td class="text"><span class="pill pill-${i}">${p.mfr}</span></td>
+        <td class="${qtyCls}">${fmt(d.qty)}</td>
+        <td class="${qtyCls}">${fmt(d.rev)}</td>
+        <td>${fmtPct(qtyPct,2)}</td>
+        <td>${fmtPct(revPct,2)}</td>
+        <td>${fmt(d.ven)}</td>
+      </tr>`);
+  });
+  body.insertAdjacentHTML('beforeend', `
+    <tr class="total">
+      <td class="text">합계 <span class="small" style="font-weight:400;">(거래처는 고유값)</span></td>
+      <td>${fmt(total.qty)}</td>
+      <td>${fmt(total.rev)}</td>
+      <td>100.00%</td>
+      <td>100.00%</td>
+      <td>${fmt(uniqVendor)}</td>
+    </tr>`);
+}
+renderYearTable('tbl-2025-body', Y2025, sum25, YEAR_UNIQ_VENDORS['2025']);
+renderYearTable('tbl-2026-body', Y2026, sum26, YEAR_UNIQ_VENDORS['2026']);
+
+// ============ 월별 테이블 ============
+function renderMonthlyTable(headId, bodyId, metric) {
+  const head = document.getElementById(headId);
+  const sumLabel = metric === 'ven' ? '고유 거래처수' : '합계';
+  head.insertAdjacentHTML('beforeend', `<th class="text">상품</th>` + MONTHS.map(m=>`<th>${ymLabel(m)}</th>`).join('') + `<th>${sumLabel}</th>`);
+  const body = document.getElementById(bodyId);
+  PRODUCTS.forEach((p,i) => {
+    let total = 0;
+    const cells = MONTHS.map(ym => {
+      const v = MONTHLY[p.cd][ym][metric];
+      total += v;
+      const cls = v<0 ? 'neg' : (v===0 ? 'small' : '');
+      return `<td class="${cls}">${v===0?'-':fmt(v)}</td>`;
+    }).join('');
+    // 거래처수는 월별 합산이 의미 없으므로 DB에서 COUNT(DISTINCT)로 구한 고유값 사용
+    const sumValue = metric === 'ven' ? TOTAL_UNIQ_VENDORS[p.cd] : total;
+    body.insertAdjacentHTML('beforeend',
+      `<tr><td class="text"><span class="pill pill-${i}">${p.mfr}</span> <span class="goods-cd">${p.cd}</span></td>${cells}<td><b>${fmt(sumValue)}</b></td></tr>`);
+  });
+  // 합계 행
+  let grandTotal = 0;
+  const totalCells = MONTHS.map(ym => {
+    let v;
+    if (metric === 'ven') {
+      // 거래처수는 5개 상품 중 1건이라도 구매한 고유 병원 수 (중복 제거)
+      v = MONTHLY_UNIQ_VENDORS[ym] || 0;
+    } else {
+      v = PRODUCTS.reduce((a,p)=>a+MONTHLY[p.cd][ym][metric], 0);
+      grandTotal += v;
+    }
+    return `<td>${fmt(v)}</td>`;
+  }).join('');
+  // 거래처수 합계: 전체 기간 동안 5개 상품 중 1건이라도 구매한 고유 병원 수
+  const grandSum = metric === 'ven' ? fmt(ALL_UNIQ_VENDORS_TOTAL) : fmt(grandTotal);
+  body.insertAdjacentHTML('beforeend',
+    `<tr class="total"><td class="text">${metric === 'ven' ? '고유 거래처 합계' : '합계'}</td>${totalCells}<td>${grandSum}</td></tr>`);
+}
+renderMonthlyTable('tbl-qty-head','tbl-qty-body','qty');
+renderMonthlyTable('tbl-rev-head','tbl-rev-body','rev');
+renderMonthlyTable('tbl-ven-head','tbl-ven-body','ven');
+
+// ============ 차트 ============
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif';
+Chart.defaults.color = '#374151';
+function buildLineChart(canvasId, metric, yLabel) {
+  const labels = MONTHS.map(ymLabel);
+  const datasets = PRODUCTS.map(p => ({
+    label: p.mfr,
+    data: MONTHS.map(ym => MONTHLY[p.cd][ym][metric]),
+    borderColor: p.color,
+    backgroundColor: p.color + '22',
+    borderWidth: 2,
+    tension: 0.25,
+    pointRadius: 3,
+  }));
+  new Chart(document.getElementById(canvasId), {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + new Intl.NumberFormat('ko-KR').format(ctx.parsed.y) } }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { callback: v => new Intl.NumberFormat('ko-KR').format(v) }, title: { display:true, text: yLabel, font:{size:11} } },
+        x: { ticks: { font:{size:11} } }
+      }
+    }
+  });
+}
+buildLineChart('chart-qty','qty','수량(개)');
+buildLineChart('chart-rev','rev','매출액(원)');
+buildLineChart('chart-ven','ven','거래처수(병원)');
+
+// ============ 인사이트 ============
+const insightEl = document.getElementById('insight');
+const r25 = Object.fromEntries(PRODUCTS.map(p => [p.cd, sum25.rev ? Y2025[p.cd].rev/sum25.rev*100 : 0]));
+const r26 = Object.fromEntries(PRODUCTS.map(p => [p.cd, sum26.rev ? Y2026[p.cd].rev/sum26.rev*100 : 0]));
+insightEl.innerHTML = `
+<ul style="line-height:1.8; margin:0; padding-left: 20px;">
+  <li><b>카테고리 동질성</b>: 5개 상품 모두 <b>리도카인 500g 외용제제</b>로 완전 대체 가능 → 직접적인 OEM 경쟁군.</li>
+  <li><b>시장 지배 상품</b>: <span class="pill pill-0">대한뉴팜</span> <span class="goods-cd">00383</span>이 2025년 매출 점유 <b>${r25['00383'].toFixed(1)}%</b>, 2026 YTD(3개월) <b>${r26['00383'].toFixed(1)}%</b>로 지속적 1위. 월 8~9백개 꾸준 판매, 전 기간 거래처 393곳.</li>
+  <li><b>2위 후보</b>: <span class="pill pill-3">아이월드</span> <span class="goods-cd">04215</span>가 2025 하반기부터 급성장(12월 1,040개 피크), 매입가 16,500원으로 경쟁력 확보. 단 매익률 14.3%로 5개 중 최저.</li>
+  <li><b>신규 진입 주목</b>: <span class="pill pill-4">태극제약</span> <span class="goods-cd">06119</span>가 2026-02부터 본격 판매, 3개월 만에 143곳 병원·1,107개 판매. <b>매입가 14,000원(최저)</b>, 매익률 <b>22.76%(최고)</b> → <span class="highlight">OEM 벤치마크 1순위</span>.</li>
+  <li><b>판매 부진</b>: <span class="pill pill-1">유유제약</span> <span class="goods-cd">00963</span>, <span class="pill pill-2">한국파비스</span> <span class="goods-cd">03355</span>는 연간 수백개 수준. 00963은 2026 1분기 환불(-22개)로 판매 중단 가능성.</li>
+  <li><b>OEM 타겟 가격 제안</b>: 태극제약(14,000원) 수준 매입가 확보 시, 기존 평균 판매가 19,141원(대한뉴팜 수준) 유지 가정에서 <b>매익률 26.8%+ 달성 가능</b>. 2026-03 기준 월 1,355개 이상 꾸준 수요 확인(00383+04215 합산).</li>
+</ul>`;
+
+document.getElementById('gen-ts').textContent = new Date().toLocaleString('ko-KR');
+</script>
+
+</body>
+</html>

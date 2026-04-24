@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>OEM 개발 후보 분석 - 히알루론 11종</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif;
+    margin: 0; padding: 24px;
+    background: #f5f7fa; color: #1f2937;
+    font-size: 14px;
+  }
+  h1 { margin: 0 0 4px 0; font-size: 24px; font-weight: 700; }
+  h2 { margin: 28px 0 12px 0; font-size: 17px; font-weight: 700; color: #111827;
+       border-left: 4px solid #2563eb; padding-left: 10px; }
+  .subtitle { color: #6b7280; margin-bottom: 20px; font-size: 13px; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 8px; }
+  .kpi {
+    background: white; border-radius: 8px; padding: 14px 16px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;
+  }
+  .kpi .label { font-size: 11px; color: #6b7280; font-weight: 600; }
+  .kpi .value { font-size: 20px; font-weight: 700; color: #111827; margin-top: 4px; }
+  .kpi .sub { font-size: 11px; color: #9ca3af; margin-top: 2px; }
+
+  .card {
+    background: white; border-radius: 8px; padding: 18px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;
+    margin-bottom: 16px;
+    overflow-x: auto;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 9px; text-align: right; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+  th { background: #f9fafb; font-weight: 600; color: #374151; text-align: center;
+       border-bottom: 2px solid #e5e7eb; font-size: 12px; }
+  td.text, th.text { text-align: left; }
+  tr:hover { background: #f9fafb; }
+  tr.total { font-weight: 700; background: #eef2ff; }
+  tr.total td { border-top: 2px solid #c7d2fe; }
+  tr.group-head td { background: #fef3c7; color: #92400e; font-weight: 700; font-size: 12px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; color: #fff; }
+  .tag { display: inline-block; padding: 1px 6px; border-radius: 8px; font-size: 10px; font-weight: 600; background: #e5e7eb; color: #374151; margin-left: 4px; }
+  .tag-hy { background: #dbeafe; color: #1e40af; }
+  .tag-ha { background: #d1fae5; color: #065f46; }
+
+  .chart-wrap { position: relative; height: 360px; margin-top: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  .note { font-size: 12px; color: #6b7280; margin-top: 6px; line-height: 1.6; }
+  .small { font-size: 11px; color: #9ca3af; }
+  .highlight { color: #dc2626; font-weight: 700; }
+  .pos { color: #059669; }
+  .neg { color: #dc2626; }
+  .goods-cd { font-family: "SF Mono", Consolas, monospace; color: #6b7280; font-size: 12px; }
+
+  .footer { margin-top: 24px; font-size: 11px; color: #9ca3af; text-align: center; }
+
+  @media (max-width: 1200px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>OEM 개발 후보 분석 — 히알루론 계열 11종</h1>
+<div class="subtitle">
+  대상 11개 상품(히알루로니다제 7종 + 히알루론산 4종) · <b>데이터 기준 기간: 2025-01-01 ~ 2026-03-31</b> (조회 시점 전월 말일)
+  · VAT 미포함 · 테스트 회원 제외 · 출처: PDIF.BASE_SKYZ_ORDER_INFO
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi"><div class="label">2025년 합계 매출</div><div class="value" id="kpi-rev25"></div><div class="sub">11개 상품 합산</div></div>
+  <div class="kpi"><div class="label">2026 Q1 매출</div><div class="value" id="kpi-rev26"></div><div class="sub">2026-01 ~ 03</div></div>
+  <div class="kpi"><div class="label">2025년 판매 수량</div><div class="value" id="kpi-qty25"></div><div class="sub">11개 상품 합산</div></div>
+  <div class="kpi"><div class="label">2026 Q1 판매 수량</div><div class="value" id="kpi-qty26"></div><div class="sub">2026-01 ~ 03</div></div>
+  <div class="kpi"><div class="label">가중 평균 매익률(2025)</div><div class="value" id="kpi-margin"></div><div class="sub">(매출-매입)/매출</div></div>
+</div>
+
+<h2>1. 제품 기본정보 · 가격 · 매익률</h2>
+<div class="card">
+  <table id="tbl-price">
+    <thead>
+      <tr>
+        <th class="text">GOODS_CD</th>
+        <th class="text">상품명</th>
+        <th class="text">제조사</th>
+        <th class="text">분류</th>
+        <th>매입가(원)</th>
+        <th>최저 판매가</th>
+        <th>평균 판매가<br><span class="small">(가중)</span></th>
+        <th>최고 판매가</th>
+        <th>매익률</th>
+      </tr>
+    </thead>
+    <tbody id="tbl-price-body"></tbody>
+  </table>
+  <div class="note">· 분류: <span class="tag tag-hy">Hyaluronidase</span> 히알루론산 분해 효소 / <span class="tag tag-ha">HA</span> 히알루론산 나트륨(보습)<br>· 평균 판매가 = SUM(PAY_AMOUNT)/SUM(GOODS_CNT) · 매익률 = (매출-매입)/매출×100</div>
+</div>
+
+<h2>2. 연도별 판매 실적 및 비중</h2>
+<div class="grid-2">
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:8px;">2025년 실적 (1-12월)</div>
+    <table id="tbl-2025">
+      <thead><tr>
+        <th class="text">상품</th><th>수량</th><th>매출액</th><th>매출비율</th><th>판매처(고유)</th><th>매익률</th>
+      </tr></thead>
+      <tbody id="tbl-2025-body"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div style="font-weight:700; margin-bottom:8px;">2026년 Q1 실적 (2026-01~03, 전월 마감)</div>
+    <table id="tbl-2026">
+      <thead><tr>
+        <th class="text">상품</th><th>수량</th><th>매출액</th><th>매출비율</th><th>판매처(고유)</th><th>매익률</th>
+      </tr></thead>
+      <tbody id="tbl-2026-body"></tbody>
+    </table>
+  </div>
+</div>
+<div class="note" style="margin-top:-8px;">합계 행의 판매처수는 상품별 값의 합이 아니라 `COUNT(DISTINCT VENDER_CODE)` 로 중복 제거한 고유 병원 수입니다.</div>
+
+<h2>3. 월별 추이 (2025-01 ~ 2026-03)</h2>
+
+<div class="card">
+  <div style="font-weight:700; margin-bottom:8px;">3-1. 월별 출고 수량</div>
+  <div class="chart-wrap"><canvas id="chart-qty"></canvas></div>
+  <table id="tbl-qty" style="margin-top:14px;">
+    <thead><tr id="tbl-qty-head"></tr></thead>
+    <tbody id="tbl-qty-body"></tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div style="font-weight:700; margin-bottom:8px;">3-2. 월별 매출액 (원, VAT 미포함)</div>
+  <div class="chart-wrap"><canvas id="chart-rev"></canvas></div>
+  <table id="tbl-rev" style="margin-top:14px;">
+    <thead><tr id="tbl-rev-head"></tr></thead>
+    <tbody id="tbl-rev-body"></tbody>
+  </table>
+</div>
+
+<div class="card">
+  <div style="font-weight:700; margin-bottom:8px;">3-3. 월별 거래처(병원) 수</div>
+  <div class="chart-wrap"><canvas id="chart-ven"></canvas></div>
+  <table id="tbl-ven" style="margin-top:14px;">
+    <thead><tr id="tbl-ven-head"></tr></thead>
+    <tbody id="tbl-ven-body"></tbody>
+  </table>
+  <div class="note">
+    · 상품별 행: 해당 월에 이 상품을 구매한 고유 병원 수 / 우측 "고유 거래처수" = 2025-01~2026-03 전체 기간 동안 이 상품을 1건 이상 구매한 고유 병원 수<br>
+    · 합계 행(11개 상품 통합): 11종 중 어느 하나라도 구매한 <u>고유 병원 수</u>로 계산(COUNT DISTINCT). 전체 기간 통합: <b>544개</b>
+  </div>
+</div>
+
+<h2>4. OEM 관점 요약 인사이트</h2>
+<div class="card" id="insight"></div>
+
+<div class="footer">생성일시: <span id="gen-ts"></span> · 출처: Oracle PDIF.BASE_SKYZ_ORDER_INFO</div>
+
+<script>
+const PRODUCTS = [
+  // 히알루로니다제 (효소) — 7종
+  { cd:'00389', nm:'대한뉴팜 리포라제주(히알루로니다제) 1500IU 10V',          mfr:'대한뉴팜(주)',     cat:'hy', cost:20900,  pMin:22030,  pAvg:21320,  pMax:23650,  margin:10.88, color:'#2563eb' },
+  { cd:'00395', nm:'비씨 말린다주(히알루로니다제) 1.5KI.U 3ml×10V',           mfr:'(주)비씨월드제약',  cat:'hy', cost:26000,  pMin:33000,  pAvg:30000,  pMax:33000,  margin:21.21, color:'#dc2626' },
+  { cd:'00549', nm:'비엠 히루니다제주 1.5KI.U×10V(히알루로니다제)',           mfr:'(주)한국비엠아이',  cat:'hy', cost:20800,  pMin:22320,  pAvg:20708,  pMax:28600,  margin:8.69,  color:'#ea580c' },
+  { cd:'00876', nm:'(냉장) 비엠 액상하이랙스주 1500IU 1mL×10V',             mfr:'(주)한국비엠아이',  cat:'hy', cost:143000, pMin:157000, pAvg:194121, pMax:242000, margin:33.03, color:'#f59e0b' },
+  { cd:'01418', nm:'휴온스 하이알라제주 5mL×10V(히알루로니다제)',             mfr:'(주)휴온스',       cat:'hy', cost:47000,  pMin:65184,  pAvg:60852,  pMax:67200,  margin:29.78, color:'#84cc16' },
+  { cd:'02485', nm:'(냉장) 비엠 액상하이랙스주 300IU 0.2mL×10V',           mfr:'(주)한국비엠아이',  cat:'hy', cost:46200,  pMin:77000,  pAvg:70000,  pMax:77000,  margin:40.00, color:'#d946ef' },
+  { cd:'02753', nm:'(냉장) 비엠 액상하이랙스주 750unit×10V(히알루로니다제)', mfr:'(주)한국비엠아이',  cat:'hy', cost:99000,  pMin:154000, pAvg:158788, pMax:185000, margin:43.32, color:'#f43f5e' },
+  // 히알루론산 나트륨 (보습) — 4종
+  { cd:'01294', nm:'휴온스 하이주(히알우론산나트륨) 2ml×3PF',               mfr:'(주)휴온스',       cat:'ha', cost:28848,  pMin:28848,  pAvg:27998,  pMax:36260,  margin:6.33,  color:'#059669' },
+  { cd:'01426', nm:'히론트주(히알루론산나트륨) 2.5ml×10PF',                 mfr:'(주)유영제약',      cat:'ha', cost:55000,  pMin:55000,  pAvg:56400,  pMax:66000,  margin:11.35, color:'#0891b2' },
+  { cd:'03349', nm:'휴메딕스 하이히알주(히알루론산나트륨) 2.5ml×5PFS',       mfr:'주식회사 휴메딕스', cat:'ha', cost:35741,  pMin:47655,  pAvg:43323,  pMax:47655,  margin:25.00, color:'#7c3aed' },
+  { cd:'05048', nm:'녹십자웰빙 힐로드주(히알루론산나트륨) 2.5ml/10관',       mfr:'녹십자웰빙',        cat:'ha', cost:46200,  pMin:61620,  pAvg:56018,  pMax:61620,  margin:25.02, color:'#64748b' },
+];
+
+const Y2025 = {
+  '00389':{qty:3220,rev:68601142,cost:61180000,ven:253,margin:10.82},
+  '00395':{qty:124, rev:3720000, cost:2930906, ven:17, margin:21.21},
+  '00549':{qty:1243,rev:25643832,cost:23503959,ven:122,margin:8.34},
+  '00876':{qty:118, rev:24054369,cost:15340000,ven:26, margin:36.23},
+  '01294':{qty:2283,rev:64246253,cost:59872665,ven:132,margin:6.81},
+  '01418':{qty:63,  rev:3830404, cost:2691815, ven:25, margin:29.73},
+  '01426':{qty:973, rev:54430163,cost:48650000,ven:78, margin:10.62},
+  '02485':{qty:16,  rev:1120000, cost:672000,  ven:4,  margin:40.00},
+  '02753':{qty:8,   rev:1345456, cost:720000,  ven:2,  margin:46.49},
+  '03349':{qty:12,  rev:519876,  cost:389904,  ven:1,  margin:25.00},
+  '05048':{qty:149, rev:8346709, cost:6258000, ven:9,  margin:25.02},
+};
+const Y2026 = {
+  '00389':{qty:1091,rev:23307738,cost:20729000,ven:141,margin:11.06},
+  '00395':{qty:38,  rev:1140000, cost:898181,  ven:8,  margin:21.21},
+  '00549':{qty:289, rev:6080566, cost:5464717, ven:54, margin:10.13},
+  '00876':{qty:55,  rev:9528525, cost:7150000, ven:16, margin:24.96},
+  '01294':{qty:1182,rev:32766099,cost:30998478,ven:95, margin:5.39},
+  '01418':{qty:29,  rev:1767973, cost:1239089, ven:15, margin:29.91},
+  '01426':{qty:288, rev:16689743,cost:14400000,ven:55, margin:13.72},
+  '02485':{qty:6,   rev:420000,  cost:252000,  ven:4,  margin:40.00},
+  '02753':{qty:4,   rev:560000,  cost:360000,  ven:2,  margin:35.71},
+  '03349':{qty:10,  rev:433228,  cost:324920,  ven:1,  margin:25.00},
+  '05048':{qty:71,  rev:3977289, cost:2982000, ven:9,  margin:25.02},
+};
+
+// 연도별 통합 고유 거래처수 (COUNT DISTINCT)
+const YEAR_UNIQ_VEN = { '2025': 458, '2026': 328 };
+
+// 상품별 전체 기간 고유 거래처수 (2025-01 ~ 2026-03)
+const TOTAL_UNIQ_VEN = {
+  '00389':310, '00395':20, '00549':142, '00876':33, '01294':169,
+  '01418':34, '01426':98, '02485':6, '02753':3, '03349':1, '05048':15
+};
+
+// 월별 통합 고유 거래처수 (11종 중 1건 이상 구매)
+const MONTHLY_UNIQ_VEN = {
+  '202501':74,  '202502':80,  '202503':111, '202504':102, '202505':111,
+  '202506':104, '202507':122, '202508':116, '202509':128, '202510':144,
+  '202511':127, '202512':167, '202601':139, '202602':153, '202603':177,
+};
+const ALL_UNIQ_VEN = 544;
+
+const MONTHS = ['202501','202502','202503','202504','202505','202506','202507','202508','202509','202510','202511','202512','202601','202602','202603'];
+
+const MONTHLY_RAW = [
+  ['00389','202501',264,5500078,43],['00389','202502',170,3549835,38],['00389','202503',234,4895586,60],['00389','202504',332,7136309,42],['00389','202505',233,5008372,45],['00389','202506',244,5241236,42],['00389','202507',269,5777545,43],['00389','202508',252,5389441,49],['00389','202509',320,6836371,54],['00389','202510',262,5597275,56],['00389','202511',313,6683183,49],['00389','202512',327,6985911,65],['00389','202601',412,8801819,53],['00389','202602',314,6708186,59],['00389','202603',365,7797733,70],
+  ['00395','202501',12,360000,2],['00395','202503',18,540000,3],['00395','202504',11,330000,3],['00395','202505',10,300000,1],['00395','202506',3,90000,3],['00395','202507',5,150000,2],['00395','202508',13,390000,3],['00395','202509',2,60000,2],['00395','202510',31,930000,4],['00395','202511',12,360000,3],['00395','202512',7,210000,5],['00395','202601',17,510000,3],['00395','202602',16,480000,4],['00395','202603',5,150000,3],
+  ['00549','202501',40,920000,6],['00549','202502',35,820000,10],['00549','202503',111,2287931,20],['00549','202504',88,1785604,23],['00549','202505',115,2333459,20],['00549','202506',62,1258041,23],['00549','202507',146,2962478,32],['00549','202508',98,1988512,21],['00549','202509',268,5437967,18],['00549','202510',66,1339203,18],['00549','202511',110,2325547,21],['00549','202512',104,2185090,23],['00549','202601',120,2524000,20],['00549','202602',75,1570819,22],['00549','202603',94,1985747,27],
+  ['00876','202501',1,204318,1],['00876','202502',15,3046385,7],['00876','202503',8,1616157,4],['00876','202504',10,2043180,4],['00876','202505',5,1021590,4],['00876','202506',7,1430226,6],['00876','202507',10,2037051,4],['00876','202508',15,3064771,3],['00876','202509',7,1424098,3],['00876','202510',14,2860452,7],['00876','202511',13,2656136,6],['00876','202512',13,2650005,7],['00876','202601',20,3358409,5],['00876','202602',8,1343184,7],['00876','202603',27,4826932,10],
+  ['01294','202501',69,2231650,15],['01294','202502',53,1709175,17],['01294','202503',129,3661082,17],['01294','202504',157,4425505,22],['01294','202505',150,4206908,28],['01294','202506',132,3669149,25],['01294','202507',143,4008017,28],['01294','202508',166,4607326,28],['01294','202509',283,7890712,38],['01294','202510',352,9777929,47],['01294','202511',292,8110981,39],['01294','202512',357,9947819,50],['01294','202601',443,12282669,42],['01294','202602',293,8155035,50],['01294','202603',446,12328395,50],
+  ['01418','202501',5,298123,3],['01418','202502',3,183273,2],['01418','202503',14,855274,4],['01418','202504',12,733092,5],['01418','202505',7,422139,4],['01418','202506',1,61091,1],['01418','202507',2,122182,1],['01418','202508',5,303622,4],['01418','202509',5,305455,5],['01418','202510',4,244364,2],['01418','202511',2,120349,2],['01418','202512',3,181440,3],['01418','202601',15,914532,7],['01418','202602',10,609077,5],['01418','202603',4,244364,3],
+  ['01426','202501',31,1860000,11],['01426','202502',46,2760000,16],['01426','202503',96,5247101,18],['01426','202504',100,5426552,19],['01426','202505',109,5920736,22],['01426','202506',68,3688007,16],['01426','202507',90,4884011,21],['01426','202508',74,4001098,19],['01426','202509',96,5437553,22],['01426','202510',51,2954550,24],['01426','202511',66,3834003,16],['01426','202512',146,8416552,29],['01426','202601',79,4548732,23],['01426','202602',86,4995822,23],['01426','202603',123,7145189,31],
+  ['02485','202502',2,140000,1],['02485','202504',2,140000,1],['02485','202507',3,210000,1],['02485','202508',1,70000,1],['02485','202509',3,210000,1],['02485','202511',2,140000,1],['02485','202512',3,210000,2],['02485','202602',1,70000,1],['02485','202603',5,350000,3],
+  ['02753','202504',1,168182,1],['02753','202506',2,336364,1],['02753','202511',1,168182,1],['02753','202512',4,672728,2],['02753','202603',4,560000,2],
+  ['03349','202502',1,43323,1],['03349','202503',1,43323,1],['03349','202504',1,43323,1],['03349','202505',1,43323,1],['03349','202507',1,43323,1],['03349','202508',1,43323,1],['03349','202509',1,43323,1],['03349','202510',1,43323,1],['03349','202511',1,43323,1],['03349','202512',3,129969,1],['03349','202601',3,129969,1],['03349','202602',3,129969,1],['03349','202603',4,173290,1],
+  ['05048','202501',20,1120364,1],['05048','202503',20,1120364,1],['05048','202509',1,56018,1],['05048','202510',74,4145345,5],['05048','202511',22,1232400,2],['05048','202512',12,672218,4],['05048','202601',20,1120363,3],['05048','202602',3,168054,3],['05048','202603',48,2688872,4],
+];
+
+const MONTHLY = {};
+PRODUCTS.forEach(p => { MONTHLY[p.cd] = {}; MONTHS.forEach(ym => { MONTHLY[p.cd][ym] = {qty:0,rev:0,ven:0}; }); });
+MONTHLY_RAW.forEach(([cd,ym,qty,rev,ven]) => { MONTHLY[cd][ym] = {qty,rev,ven}; });
+
+const fmt = n => n==null ? '-' : new Intl.NumberFormat('ko-KR').format(Math.round(n));
+const fmtPct = (n,d=1) => n==null ? '-' : n.toFixed(d)+'%';
+const fmtEok = n => (n/100000000).toFixed(2)+'억';
+const ymLabel = ym => ym.slice(2,4)+'.'+ym.slice(4,6);
+
+const sum25 = PRODUCTS.reduce((a,p)=>({qty:a.qty+Y2025[p.cd].qty,rev:a.rev+Y2025[p.cd].rev,cost:a.cost+Y2025[p.cd].cost}),{qty:0,rev:0,cost:0});
+const sum26 = PRODUCTS.reduce((a,p)=>({qty:a.qty+Y2026[p.cd].qty,rev:a.rev+Y2026[p.cd].rev,cost:a.cost+Y2026[p.cd].cost}),{qty:0,rev:0,cost:0});
+
+document.getElementById('kpi-rev25').textContent = fmtEok(sum25.rev);
+document.getElementById('kpi-rev26').textContent = fmtEok(sum26.rev);
+document.getElementById('kpi-qty25').textContent = fmt(sum25.qty)+'개';
+document.getElementById('kpi-qty26').textContent = fmt(sum26.qty)+'개';
+document.getElementById('kpi-margin').textContent = fmtPct((sum25.rev-sum25.cost)/sum25.rev*100,2);
+
+// 가격 테이블 (카테고리 그룹핑)
+const priceBody = document.getElementById('tbl-price-body');
+priceBody.insertAdjacentHTML('beforeend', `<tr class="group-head"><td colspan="9">▼ 히알루로니다제 (HA 분해 효소) — 7종</td></tr>`);
+PRODUCTS.filter(p=>p.cat==='hy').forEach(p => {
+  priceBody.insertAdjacentHTML('beforeend', `
+    <tr>
+      <td class="text"><span class="pill" style="background:${p.color}">${p.cd}</span></td>
+      <td class="text">${p.nm}</td>
+      <td class="text">${p.mfr}</td>
+      <td class="text"><span class="tag tag-hy">Hyaluronidase</span></td>
+      <td>${fmt(p.cost)}</td><td>${fmt(p.pMin)}</td><td><b>${fmt(p.pAvg)}</b></td><td>${fmt(p.pMax)}</td>
+      <td>${fmtPct(p.margin,2)}</td>
+    </tr>`);
+});
+priceBody.insertAdjacentHTML('beforeend', `<tr class="group-head"><td colspan="9">▼ 히알루론산 나트륨 (보습 주사) — 4종</td></tr>`);
+PRODUCTS.filter(p=>p.cat==='ha').forEach(p => {
+  priceBody.insertAdjacentHTML('beforeend', `
+    <tr>
+      <td class="text"><span class="pill" style="background:${p.color}">${p.cd}</span></td>
+      <td class="text">${p.nm}</td>
+      <td class="text">${p.mfr}</td>
+      <td class="text"><span class="tag tag-ha">HA</span></td>
+      <td>${fmt(p.cost)}</td><td>${fmt(p.pMin)}</td><td><b>${fmt(p.pAvg)}</b></td><td>${fmt(p.pMax)}</td>
+      <td>${fmtPct(p.margin,2)}</td>
+    </tr>`);
+});
+
+// 연도별 테이블
+function renderYearTable(tbodyId, data, total, uniqVen) {
+  const body = document.getElementById(tbodyId);
+  PRODUCTS.forEach(p => {
+    const d = data[p.cd];
+    const revPct = total.rev ? d.rev/total.rev*100 : 0;
+    body.insertAdjacentHTML('beforeend', `
+      <tr>
+        <td class="text"><span class="pill" style="background:${p.color}">${p.mfr.replace(/\(주\)|㈜|주식회사/g,'').trim()}</span> <span class="goods-cd">${p.cd}</span></td>
+        <td>${fmt(d.qty)}</td><td>${fmt(d.rev)}</td><td>${fmtPct(revPct,2)}</td>
+        <td>${fmt(d.ven)}</td><td>${fmtPct(d.margin,2)}</td>
+      </tr>`);
+  });
+  body.insertAdjacentHTML('beforeend', `
+    <tr class="total">
+      <td class="text">합계 <span class="small" style="font-weight:400;">(거래처는 고유값)</span></td>
+      <td>${fmt(total.qty)}</td><td>${fmt(total.rev)}</td><td>100.00%</td>
+      <td>${fmt(uniqVen)}</td>
+      <td>${fmtPct((total.rev-total.cost)/total.rev*100,2)}</td>
+    </tr>`);
+}
+renderYearTable('tbl-2025-body', Y2025, sum25, YEAR_UNIQ_VEN['2025']);
+renderYearTable('tbl-2026-body', Y2026, sum26, YEAR_UNIQ_VEN['2026']);
+
+// 월별 테이블
+function renderMonthlyTable(headId, bodyId, metric) {
+  const head = document.getElementById(headId);
+  const sumLabel = metric === 'ven' ? '고유 거래처' : '합계';
+  head.insertAdjacentHTML('beforeend', `<th class="text">상품</th>` + MONTHS.map(m=>`<th>${ymLabel(m)}</th>`).join('') + `<th>${sumLabel}</th>`);
+  const body = document.getElementById(bodyId);
+  PRODUCTS.forEach(p => {
+    let total = 0;
+    const cells = MONTHS.map(ym => {
+      const v = MONTHLY[p.cd][ym][metric];
+      total += v;
+      const cls = v===0 ? 'small' : '';
+      return `<td class="${cls}">${v===0?'-':fmt(v)}</td>`;
+    }).join('');
+    const sumValue = metric === 'ven' ? TOTAL_UNIQ_VEN[p.cd] : total;
+    body.insertAdjacentHTML('beforeend',
+      `<tr><td class="text"><span class="pill" style="background:${p.color}">${p.mfr.replace(/\(주\)|㈜|주식회사/g,'').trim()}</span> <span class="goods-cd">${p.cd}</span></td>${cells}<td><b>${fmt(sumValue)}</b></td></tr>`);
+  });
+  let grandTotal = 0;
+  const totalCells = MONTHS.map(ym => {
+    let v;
+    if (metric === 'ven') {
+      v = MONTHLY_UNIQ_VEN[ym] || 0;
+    } else {
+      v = PRODUCTS.reduce((a,p)=>a+MONTHLY[p.cd][ym][metric],0);
+      grandTotal += v;
+    }
+    return `<td>${fmt(v)}</td>`;
+  }).join('');
+  const grandSum = metric === 'ven' ? fmt(ALL_UNIQ_VEN) : fmt(grandTotal);
+  body.insertAdjacentHTML('beforeend',
+    `<tr class="total"><td class="text">${metric==='ven'?'고유 거래처 합계':'합계'}</td>${totalCells}<td>${grandSum}</td></tr>`);
+}
+renderMonthlyTable('tbl-qty-head','tbl-qty-body','qty');
+renderMonthlyTable('tbl-rev-head','tbl-rev-body','rev');
+renderMonthlyTable('tbl-ven-head','tbl-ven-body','ven');
+
+// 차트
+Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Noto Sans KR", "Malgun Gothic", sans-serif';
+Chart.defaults.color = '#374151';
+function buildLineChart(canvasId, metric, yLabel) {
+  const labels = MONTHS.map(ymLabel);
+  const datasets = PRODUCTS.map(p => ({
+    label: p.mfr.replace(/\(주\)|㈜|주식회사/g,'').trim()+' '+p.cd,
+    data: MONTHS.map(ym => MONTHLY[p.cd][ym][metric]),
+    borderColor: p.color,
+    backgroundColor: p.color+'22',
+    borderWidth: 2, tension: 0.25, pointRadius: 2,
+  }));
+  new Chart(document.getElementById(canvasId), {
+    type: 'line', data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position:'bottom', labels:{ boxWidth:10, font:{size:10}, padding:8 } },
+        tooltip: { callbacks:{ label: ctx=>ctx.dataset.label+': '+new Intl.NumberFormat('ko-KR').format(ctx.parsed.y) } }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks:{callback:v=>new Intl.NumberFormat('ko-KR').format(v)}, title:{display:true,text:yLabel,font:{size:11}} },
+        x: { ticks:{font:{size:11}} }
+      }
+    }
+  });
+}
+buildLineChart('chart-qty','qty','수량(개)');
+buildLineChart('chart-rev','rev','매출액(원)');
+buildLineChart('chart-ven','ven','거래처수(병원)');
+
+// 인사이트
+const r25 = Object.fromEntries(PRODUCTS.map(p=>[p.cd, sum25.rev?Y2025[p.cd].rev/sum25.rev*100:0]));
+const r26 = Object.fromEntries(PRODUCTS.map(p=>[p.cd, sum26.rev?Y2026[p.cd].rev/sum26.rev*100:0]));
+document.getElementById('insight').innerHTML = `
+<ul style="line-height:1.85; margin:0; padding-left:20px;">
+  <li><b>두 카테고리가 섞여 있음</b>: 히알루로니다제(HA 분해 효소) 7종과 히알루론산 나트륨(보습 주사) 4종. 두 계열은 용도·작용이 달라 직접 대체재가 아님 → OEM 검토 시 <u>카테고리별로 분리</u>해 판단 필요.</li>
+  <li><b>매출 1-2위는 매익률 최저</b>:
+    <span class="pill" style="background:#2563eb">대한뉴팜</span> <span class="goods-cd">00389</span> (2025 26.8%, 매익률 10.9%) /
+    <span class="pill" style="background:#059669">휴온스 하이주</span> <span class="goods-cd">01294</span> (2025 25.1%, <b>매익률 6.3%</b>) →
+    판매량 큰 상품일수록 가격 경쟁으로 마진 압박. <span class="highlight">OEM 전환 1순위 타겟</span>.</li>
+  <li><b>한국비엠아이 액상 하이랙스 3종</b>이 유독 매익률 최상위:
+    <span class="pill" style="background:#d946ef">02485</span>(300IU) 40%,
+    <span class="pill" style="background:#f43f5e">02753</span>(750unit) 43.3%,
+    <span class="pill" style="background:#f59e0b">00876</span>(1500IU) 33%.
+    다만 판매량이 극히 적음(02485 22개·02753 12개 전 기간) → 현재 시장 침투도 낮음, <u>가격 구조가 건전한 상태에서의 OEM 벤치마크</u>로 활용 가능.</li>
+  <li><b>휴온스 하이주 01294의 급성장</b>: 2025-01 월 69개에서 2026-03 월 446개로 6.5배 증가, 거래처 15→50곳. 휴온스 하이주는 <b>OEM 전환 시 가장 큰 마진 개선 효과</b> 기대.</li>
+  <li><b>히알루론산 보습 시장에서 매익률 우수 상품</b>:
+    <span class="pill" style="background:#7c3aed">휴메딕스 03349</span>(25%),
+    <span class="pill" style="background:#64748b">녹십자웰빙 05048</span>(25%) →
+    단, 거래처 1~15곳 수준으로 판매 기반 취약. 가격 전략만 참고.</li>
+  <li><b>OEM 시뮬레이션 — 히알루론산 나트륨 2.5ml 기준</b>:
+    현재 휴온스 01294 매입가 28,848원·매익률 6.3% → 휴메딕스 수준 35,741원으로 가격 책정 힘들어도
+    OEM 매입가를 25,000원 수준 확보 시 휴온스 평균가(28,000원) 유지 가정에서 <b>매익률 11%+</b> 달성 가능.
+    휴온스 월 446개(2026-03) × 12개월 = 연 약 5,400개 안정 수요 확보되어 MOQ 대응 가능.</li>
+  <li><b>월별 통합 거래처수</b> 2025-01 74곳 → 2026-03 <b>177곳</b>으로 우상향. 시장 전체 성장 중.</li>
+</ul>`;
+
+document.getElementById('gen-ts').textContent = new Date().toLocaleString('ko-KR');
+</script>
+</body>
+</html>
